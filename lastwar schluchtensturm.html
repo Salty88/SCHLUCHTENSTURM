@@ -1056,7 +1056,8 @@ function openModal(card,key,label) {
   const grid=document.getElementById('modal-grid');
   grid.innerHTML='';
   const cur=slotCounts[card][key]||4;
-  for(let n=1;n<=8;n++) {
+  const max = key==='ersatz' ? 12 : 8;
+  for(let n=1;n<=max;n++) {
     const btn=document.createElement('div');
     btn.className='modal-num'+(n===cur?' selected':'');
     btn.textContent=n;
