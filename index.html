@@ -387,12 +387,17 @@ body.screenshot-mode .card-view.active {
 
 /* NAMEN VIEW */
 #view-namen { padding:12px 12px 30px; }
-.names-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.names-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
 .names-header h2 { font-size:15px; font-weight:800; color:var(--text); }
+.names-header-btns { display:flex; gap:6px; }
 .add-btn {
   background:linear-gradient(135deg,#c8921a,#e0a820); color:#fff; border:none;
   border-radius:20px; padding:8px 16px; font-size:12px; font-weight:800; cursor:pointer;
   box-shadow:0 2px 10px rgba(200,146,26,.3);
+}
+.reset-roster-btn {
+  background:transparent; color:var(--sand-dark); border:1.5px solid var(--sand-dark);
+  border-radius:20px; padding:8px 14px; font-size:11px; font-weight:800; cursor:pointer;
 }
 .add-form {
   background:var(--panel2); border:1.5px solid var(--border); border-radius:12px;
@@ -852,7 +857,10 @@ body.screenshot-mode .card-view.active {
 <div class="view" id="view-namen">
   <div class="names-header">
     <h2>Spielerliste</h2>
-    <button class="add-btn" onclick="toggleForm()">+ Hinzufügen</button>
+    <div class="names-header-btns">
+      <button class="reset-roster-btn" onclick="loadDefaultRoster()">↺ Standardliste</button>
+      <button class="add-btn" onclick="toggleForm()">+ Hinzufügen</button>
+    </div>
   </div>
   <div class="add-form" id="add-form">
     <input type="text" id="new-name" placeholder="Spielername" maxlength="30">
@@ -1179,6 +1187,11 @@ function toggleForm() {
   const f=document.getElementById('add-form');
   f.classList.toggle('open');
   if(f.classList.contains('open')) document.getElementById('new-name').focus();
+}
+function loadDefaultRoster() {
+  if(!confirm(`Aktuelle Spielerliste (${players.length} Spieler) durch die Standardliste (${DEFAULT_PLAYERS.length} Spieler) ersetzen? Bestehende Kartenzuweisungen bleiben bestehen, zeigen aber ggf. Namen, die nicht mehr in der Liste sind.`)) return;
+  players=DEFAULT_PLAYERS.map(n=>({name:n,ally:'Eigene Allianz'}));
+  persist(); renderNames(); renderAllSlots('a'); renderAllSlots('b'); buildOv();
 }
 function addPlayer() {
   const nameEl=document.getElementById('new-name');
