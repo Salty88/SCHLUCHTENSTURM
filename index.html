@@ -361,8 +361,9 @@ body.screenshot-mode .card-view.active {
   padding:4px 3px;
 }
 
-/* ── Namensposter: Slots raus, 3D-Token-Look rein ─────────────────────────── */
+/* ── Namensposter: Gebäude im Fokus, Namen als Kompass-Chips rundherum ────── */
 .slot-name-tag,.slot-start-tag { display:none; }
+.compass-wrap { display:contents; }
 body.screenshot-mode .mslot select,
 body.screenshot-mode .mslot::after,
 body.screenshot-mode .mslot-start-wrap,
@@ -374,35 +375,43 @@ body.screenshot-mode .mslot.mslot-empty { display:none !important; }
 /* Reihen werden flexibel statt starr gleich breit: Gebäude mit mehr Namen bekommen mehr Platz,
    Gebäude ohne/mit wenig Namen bleiben schmal. Reihenfolge/Position bleibt erhalten. */
 body.screenshot-mode .map-row {
-  display:flex; flex-wrap:wrap; align-items:stretch; gap:7px;
+  display:flex; flex-wrap:wrap; align-items:flex-start; gap:7px;
 }
 body.screenshot-mode .bnode {
-  flex:1 1 92px; min-width:92px; box-sizing:border-box;
+  flex:1 1 auto; min-width:0; box-sizing:border-box;
+  --compass-col:68px;
 }
-body.screenshot-mode .bnode.pl { flex:1 1 66px; min-width:66px; }
+body.screenshot-mode .bnode.pl { --compass-col:50px; }
+body.screenshot-mode .b-img.md { width:56px; height:56px; }
+body.screenshot-mode .b-img.lg { width:66px; height:66px; }
+body.screenshot-mode .b-img.sm { width:44px; height:44px; }
 body.screenshot-mode .bnode.bf-2, body.screenshot-mode .bnode.bf-3, body.screenshot-mode .bnode.bf-4 {
-  flex:2.4 1 172px; min-width:172px;
+  flex-grow:2.4;
 }
 body.screenshot-mode .bnode.pl.bf-2, body.screenshot-mode .bnode.pl.bf-3, body.screenshot-mode .bnode.pl.bf-4 {
-  flex:1.8 1 108px; min-width:108px;
+  flex-grow:1.8;
 }
-body.screenshot-mode .slots-wrap {
-  display:grid; grid-template-columns:repeat(auto-fit, minmax(70px,1fr)); gap:5px; width:100%;
+/* Kompass-Grid: Icon bleibt fixer Anker in der Mitte, Namen docken an festen
+   Positionen (oben/rechts/unten/links + Diagonalen) an - nur belegte Positionen
+   werden überhaupt gerendert (per JS per grid-template-areas gesteuert). */
+body.screenshot-mode .compass-wrap {
+  display:grid; justify-items:center; align-items:center; justify-content:center;
+  gap:4px 5px; width:100%;
+}
+body.screenshot-mode .compass-wrap .b-img { grid-area:icon; justify-self:center; align-self:center; }
+body.screenshot-mode .slots-wrap { display:contents; }
+body.screenshot-mode .mslot:not(.mslot-empty) {
+  min-width:0; width:100%; box-sizing:border-box;
 }
 body.screenshot-mode .ersatz-grid { grid-template-columns:1fr 1fr 1fr; gap:6px; }
 body.screenshot-mode .slot-name-tag {
-  display:flex; align-items:center; justify-content:center;
-  width:100%; min-height:30px; min-width:0; box-sizing:border-box;
-  overflow-wrap:break-word;
+  display:block; width:100%; min-width:0; box-sizing:border-box;
+  max-height:42px; overflow:hidden; overflow-wrap:break-word; word-break:break-word;
   background:linear-gradient(160deg, rgba(255,255,255,.92), rgba(255,235,190,.55));
   border:1.5px solid var(--border); border-radius:14px;
-  padding:6px 8px; font-size:12px; font-weight:800; color:var(--text);
-  text-align:center; line-height:1.2;
+  padding:5px 6px; font-size:11px; font-weight:800; color:var(--text);
+  text-align:center; line-height:1.3;
   box-shadow:0 3px 6px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -2px 3px rgba(0,0,0,.08);
-}
-body.screenshot-mode .bnode.pl .slot-name-tag {
-  font-size:10px; padding:5px 4px; min-height:24px;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; line-height:14px;
 }
 body.screenshot-mode .slot-start-tag {
   display:block; font-size:8px; font-weight:700; color:var(--muted);
@@ -1063,6 +1072,110 @@ function fillSelect(sel, card, sid) {
   });
 }
 
+// ── Kompass-Layout (Screenshot-Modus): Namen fest um das Gebäude-Icon ───────
+// Reihenfolge Slot 1-8 → feste Position rund um das Icon (Gebäude bleibt Anker,
+// nur belegte Positionen werden gerendert, leere nehmen keinen Platz ein).
+const POS_ORDER = ['top','right','bottom','left','ne','se','sw','nw'];
+
+// Kürzt Namen so, dass sie garantiert in 2 Zeilen des Kompass-Chips passen.
+// (overflow:hidden + border-radius auf mehrzeiligem Text clippt in manchen
+// Browsern nicht zuverlässig - deshalb wird hier vorab auf Pixelbreite geprüft.)
+let _chipMeasureCtx=null;
+function chipMeasureCtx() {
+  if(!_chipMeasureCtx) {
+    _chipMeasureCtx=document.createElement('canvas').getContext('2d');
+    _chipMeasureCtx.font="800 11px 'Segoe UI', system-ui, sans-serif";
+  }
+  return _chipMeasureCtx;
+}
+// Simuliert den Zeilenumbruch wie im CSS (word-break:break-word): Wörter
+// bleiben nach Möglichkeit zusammen, ein zu langes Wort wird zeichenweise
+// hart umgebrochen - genau wie es der Browser auch tut.
+function chipLineCount(text, usableWidth, ctx) {
+  const words=text.split(' ');
+  const lineArr=[''];
+  const cur=()=>lineArr[lineArr.length-1];
+  for(const word of words) {
+    const trial=cur()?cur()+' '+word:word;
+    if(ctx.measureText(trial).width<=usableWidth) { lineArr[lineArr.length-1]=trial; continue; }
+    if(cur()) lineArr.push('');
+    if(ctx.measureText(word).width<=usableWidth) { lineArr[lineArr.length-1]=word; continue; }
+    let chunk='';
+    for(const ch of word) {
+      const t2=chunk+ch;
+      if(chunk && ctx.measureText(t2).width>usableWidth) { lineArr[lineArr.length-1]=chunk; lineArr.push(''); chunk=ch; }
+      else chunk=t2;
+    }
+    lineArr[lineArr.length-1]=chunk;
+  }
+  return lineArr.length;
+}
+function fitChipText(text, colWidthPx) {
+  if(!text) return text;
+  const ctx=chipMeasureCtx();
+  const usable=colWidthPx-14; // Padding + Rand
+  if(chipLineCount(text, usable, ctx)<=2) return text;
+  let lo=0, hi=text.length;
+  while(lo<hi) {
+    const mid=Math.ceil((lo+hi)/2);
+    const candidate=text.slice(0,mid)+'…';
+    if(chipLineCount(candidate, usable, ctx)<=2) lo=mid; else hi=mid-1;
+  }
+  return text.slice(0,lo)+'…';
+}
+
+function compassTemplate(filled) {
+  const colLeft  = filled.left || filled.nw || filled.sw;
+  const colRight = filled.right || filled.ne || filled.se;
+  const rowTop   = filled.top || filled.nw || filled.ne;
+  const rowBot   = filled.bottom || filled.sw || filled.se;
+
+  const cols=[];
+  if(colLeft) cols.push('var(--compass-col)');
+  cols.push('var(--compass-col)');
+  if(colRight) cols.push('var(--compass-col)');
+
+  const rows=[];
+  if(rowTop) rows.push('auto');
+  rows.push('auto');
+  if(rowBot) rows.push('auto');
+
+  function rowCells(leftKey, midKey, rightKey) {
+    const cells=[];
+    if(colLeft) cells.push(filled[leftKey] ? leftKey : '.');
+    cells.push(midKey);
+    if(colRight) cells.push(filled[rightKey] ? rightKey : '.');
+    return cells.join(' ');
+  }
+
+  const lines=[];
+  if(rowTop) lines.push(rowCells('nw','top','ne'));
+  lines.push(rowCells('left','icon','right'));
+  if(rowBot) lines.push(rowCells('sw','bottom','se'));
+
+  return {
+    areas: lines.map(l=>`"${l}"`).join(' '),
+    columns: cols.join(' '),
+    rows: rows.join(' ')
+  };
+}
+
+// Verschiebt b-img + slots-wrap einmalig in einen gemeinsamen Grid-Container,
+// damit Icon und Namens-Chips im Screenshot-Modus gemeinsam positioniert werden können.
+function initCompassWrappers() {
+  document.querySelectorAll('.bnode').forEach(bnode=>{
+    if(bnode.querySelector('.compass-wrap')) return;
+    const img=bnode.querySelector('.b-img');
+    const slotsWrap=bnode.querySelector('.slots-wrap');
+    if(!img || !slotsWrap) return;
+    const compassWrap=document.createElement('div');
+    compassWrap.className='compass-wrap';
+    img.parentNode.insertBefore(compassWrap, img);
+    compassWrap.appendChild(img);
+    compassWrap.appendChild(slotsWrap);
+  });
+}
+
 // ── Render slots ───────────────────────────────────────────────────────────
 function renderSlots(card, key) {
   const wrap=document.getElementById(`slots-${card}-${key}`);
@@ -1070,15 +1183,21 @@ function renderSlots(card, key) {
   const count=slotCounts[card][key]||4;
   const isLate=LATE_KEYS.includes(key);
   wrap.innerHTML='';
+  const filledPos={};
   for(let i=1;i<=count;i++) {
     const sid=`${key}-${i}`;
     const div=document.createElement('div');
     const val=assignments[card][sid]||'';
     div.className='mslot'+(isLate?' mslot-has-start':'')+(val?'':' mslot-empty');
+    const posKey=POS_ORDER[i-1];
+    if(posKey) {
+      filledPos[posKey]=!!val;
+      if(val) div.style.gridArea=posKey;
+    }
     div.appendChild(buildSelect(card,sid));
     const nameTag=document.createElement('div');
     nameTag.className='slot-name-tag'+(val?'':' empty');
-    nameTag.textContent=val||'—';
+    nameTag.textContent=val?fitChipText(val, key.startsWith('pl')?50:68):'—';
     div.appendChild(nameTag);
     if(isLate) {
       const hasPlayer=!!assignments[card][sid];
@@ -1102,6 +1221,14 @@ function renderSlots(card, key) {
   if(bnodeEl) {
     bnodeEl.classList.remove('bf-0','bf-1','bf-2','bf-3','bf-4');
     bnodeEl.classList.add('bf-'+Math.min(filled,4));
+    const compassWrap=bnodeEl.querySelector('.compass-wrap');
+    if(compassWrap) {
+      POS_ORDER.forEach(p=>{ if(!(p in filledPos)) filledPos[p]=false; });
+      const t=compassTemplate(filledPos);
+      compassWrap.style.gridTemplateAreas=t.areas;
+      compassWrap.style.gridTemplateColumns=t.columns;
+      compassWrap.style.gridTemplateRows=t.rows;
+    }
   }
   const ce=document.getElementById(`cnt-${card}-${key}`);
   if(ce) ce.textContent=count;
@@ -1155,7 +1282,7 @@ function renderErsatz(card) {
     div.appendChild(sel);
     const nameTag=document.createElement('div');
     nameTag.className='slot-name-tag'+(val?'':' empty');
-    nameTag.textContent=val||'—';
+    nameTag.textContent=val?fitChipText(val, 108):'—';
     div.appendChild(nameTag);
     grid.appendChild(div);
   }
@@ -1377,6 +1504,7 @@ function resetCard(card) {
 
 // ── Init ───────────────────────────────────────────────────────────────────
 loadData();
+initCompassWrappers();
 renderNames();
 renderAllSlots('a');
 renderAllSlots('b');
