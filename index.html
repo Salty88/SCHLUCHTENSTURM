@@ -363,6 +363,11 @@ body.screenshot-mode .mslot-start-wrap,
 body.screenshot-mode .slot-ctrl {
   display:none !important;
 }
+/* Leere Slots nehmen im Screenshot-Modus keinen Platz mehr ein */
+body.screenshot-mode .mslot.mslot-empty { display:none !important; }
+body.screenshot-mode .slots-wrap { gap:5px; }
+body.screenshot-mode .mslot:not(.mslot-empty) { flex:1 1 100%; }
+body.screenshot-mode .ersatz-grid { grid-template-columns:1fr; gap:5px; }
 body.screenshot-mode .slot-name-tag {
   display:flex; align-items:center; justify-content:center;
   width:100%; min-height:30px;
@@ -371,11 +376,6 @@ body.screenshot-mode .slot-name-tag {
   padding:6px 10px; font-size:12px; font-weight:800; color:var(--text);
   text-align:center; line-height:1.2;
   box-shadow:0 3px 6px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -2px 3px rgba(0,0,0,.08);
-}
-body.screenshot-mode .slot-name-tag.empty {
-  color:var(--muted); font-style:italic; font-weight:500;
-  background:rgba(255,255,255,.35);
-  box-shadow:inset 0 1px 3px rgba(0,0,0,.12);
 }
 body.screenshot-mode .slot-start-tag {
   display:block; font-size:8px; font-weight:700; color:var(--muted);
@@ -1046,9 +1046,9 @@ function renderSlots(card, key) {
   for(let i=1;i<=count;i++) {
     const sid=`${key}-${i}`;
     const div=document.createElement('div');
-    div.className='mslot'+(isLate?' mslot-has-start':'');
-    div.appendChild(buildSelect(card,sid));
     const val=assignments[card][sid]||'';
+    div.className='mslot'+(isLate?' mslot-has-start':'')+(val?'':' mslot-empty');
+    div.appendChild(buildSelect(card,sid));
     const nameTag=document.createElement('div');
     nameTag.className='slot-name-tag'+(val?'':' empty');
     nameTag.textContent=val||'—';
@@ -1115,11 +1115,11 @@ function renderErsatz(card) {
   for(let i=1;i<=count;i++) {
     const sid=`ersatz-${i}`;
     const div=document.createElement('div');
-    div.className='mslot';
+    const val=assignments[card][sid]||'';
+    div.className='mslot'+(val?'':' mslot-empty');
     const sel=buildSelect(card,sid);
     sel.style.cssText='width:100%;background:rgba(255,248,225,.97);border:2px solid #cc2200;border-radius:16px;color:#000;font-size:13px;font-weight:800;padding:6px 22px 6px 10px;appearance:none;-webkit-appearance:none;height:34px;text-overflow:ellipsis;';
     div.appendChild(sel);
-    const val=assignments[card][sid]||'';
     const nameTag=document.createElement('div');
     nameTag.className='slot-name-tag'+(val?'':' empty');
     nameTag.textContent=val||'—';
