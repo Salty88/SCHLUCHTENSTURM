@@ -371,17 +371,38 @@ body.screenshot-mode .slot-ctrl {
 }
 /* Leere Slots nehmen im Screenshot-Modus keinen Platz mehr ein */
 body.screenshot-mode .mslot.mslot-empty { display:none !important; }
-body.screenshot-mode .slots-wrap { gap:5px; }
-body.screenshot-mode .mslot:not(.mslot-empty) { flex:1 1 100%; }
-body.screenshot-mode .ersatz-grid { grid-template-columns:1fr; gap:5px; }
+/* Reihen werden flexibel statt starr gleich breit: Gebäude mit mehr Namen bekommen mehr Platz,
+   Gebäude ohne/mit wenig Namen bleiben schmal. Reihenfolge/Position bleibt erhalten. */
+body.screenshot-mode .map-row {
+  display:flex; flex-wrap:wrap; align-items:stretch; gap:7px;
+}
+body.screenshot-mode .bnode {
+  flex:1 1 92px; min-width:92px; box-sizing:border-box;
+}
+body.screenshot-mode .bnode.pl { flex:1 1 66px; min-width:66px; }
+body.screenshot-mode .bnode.bf-2, body.screenshot-mode .bnode.bf-3, body.screenshot-mode .bnode.bf-4 {
+  flex:2.4 1 172px; min-width:172px;
+}
+body.screenshot-mode .bnode.pl.bf-2, body.screenshot-mode .bnode.pl.bf-3, body.screenshot-mode .bnode.pl.bf-4 {
+  flex:1.8 1 108px; min-width:108px;
+}
+body.screenshot-mode .slots-wrap {
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(70px,1fr)); gap:5px; width:100%;
+}
+body.screenshot-mode .ersatz-grid { grid-template-columns:1fr 1fr 1fr; gap:6px; }
 body.screenshot-mode .slot-name-tag {
   display:flex; align-items:center; justify-content:center;
-  width:100%; min-height:30px;
+  width:100%; min-height:30px; min-width:0; box-sizing:border-box;
+  overflow-wrap:break-word;
   background:linear-gradient(160deg, rgba(255,255,255,.92), rgba(255,235,190,.55));
   border:1.5px solid var(--border); border-radius:14px;
-  padding:6px 10px; font-size:12px; font-weight:800; color:var(--text);
+  padding:6px 8px; font-size:12px; font-weight:800; color:var(--text);
   text-align:center; line-height:1.2;
   box-shadow:0 3px 6px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -2px 3px rgba(0,0,0,.08);
+}
+body.screenshot-mode .bnode.pl .slot-name-tag {
+  font-size:10px; padding:5px 4px; min-height:24px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; line-height:14px;
 }
 body.screenshot-mode .slot-start-tag {
   display:block; font-size:8px; font-weight:700; color:var(--muted);
@@ -1075,6 +1096,12 @@ function renderSlots(card, key) {
       div.appendChild(startTag);
     }
     wrap.appendChild(div);
+  }
+  const filled=Array.from({length:count},(_,i)=>assignments[card][`${key}-${i+1}`]).filter(Boolean).length;
+  const bnodeEl=document.getElementById(`bnode-${card}-${key}`);
+  if(bnodeEl) {
+    bnodeEl.classList.remove('bf-0','bf-1','bf-2','bf-3','bf-4');
+    bnodeEl.classList.add('bf-'+Math.min(filled,4));
   }
   const ce=document.getElementById(`cnt-${card}-${key}`);
   if(ce) ce.textContent=count;
