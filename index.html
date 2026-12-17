@@ -166,6 +166,10 @@ header {
   margin: 2px 0;
   text-transform: uppercase;
 }
+.team-mid-label .event-name {
+  display:block; font-size:10px; font-weight:800; letter-spacing:3px;
+  color:#6b4710; opacity:.85; margin-bottom:1px;
+}
 .row-4  { grid-template-columns:1fr 1fr 1fr 1fr; }
 
 /* BUILDING NODE */
@@ -327,11 +331,13 @@ header {
 }
 .screenshot-btn:active { opacity:.85; }
 .screenshot-exit {
-  position:fixed; top:2px; right:4px; z-index:400;
-  background:rgba(20,10,0,.85); color:#fff;
-  border:1px solid var(--gold-lt); border-radius:14px;
-  padding:4px 9px; font-size:9px; font-weight:800;
-  cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.4);
+  position:fixed; top:0; left:0; right:0; z-index:400;
+  display:flex; align-items:center; justify-content:flex-end;
+  width:100%; box-sizing:border-box;
+  background:rgba(10,6,0,.38); color:rgba(255,255,255,.7);
+  border:none; border-bottom:1px solid rgba(255,255,255,.12); border-radius:0;
+  padding:6px 12px; font-size:9px; font-weight:700; letter-spacing:.3px;
+  cursor:pointer; box-shadow:none;
 }
 .screenshot-exit.hidden { display:none; }
 
@@ -346,13 +352,13 @@ body.screenshot-mode {
   overflow:hidden; height:100vh;
 }
 body.screenshot-mode #view-karte {
-  padding:0; margin:0; height:100vh; overflow:hidden;
+  padding:26px 0 0; margin:0; height:100vh; overflow:hidden; box-sizing:border-box;
   display:flex; align-items:flex-start; justify-content:center;
 }
 body.screenshot-mode .card-view.active {
   transform-origin: top center;
   width:100vw;
-  padding:6px 8px 6px;
+  padding:4px 3px;
 }
 
 /* ── Namensposter: Slots raus, 3D-Token-Look rein ─────────────────────────── */
@@ -628,7 +634,7 @@ body.screenshot-mode .bnode {
   <div class="slots-wrap slots-1col" id="slots-a-vs1"></div>
 </div>
 </div>
-    <div class="team-mid-label">TEAM A</div>
+    <div class="team-mid-label"><span class="event-name">Schluchtensturm</span>TEAM A</div>
     <div class="map-row row-3n">
   <div class="bnode green-node" id="bnode-a-vs2">
   <div class="bnode-label">Verteidigung II</div>
@@ -798,7 +804,7 @@ body.screenshot-mode .bnode {
   <div class="slots-wrap slots-1col" id="slots-b-vs1"></div>
 </div>
 </div>
-    <div class="team-mid-label">TEAM B</div>
+    <div class="team-mid-label"><span class="event-name">Schluchtensturm</span>TEAM B</div>
     <div class="map-row row-3n">
   <div class="bnode green-node" id="bnode-b-vs2">
   <div class="bnode-label">Verteidigung II</div>
@@ -1199,7 +1205,7 @@ function applyScreenshotScale() {
   if(!el) return;
   el.style.transform = 'none';
   const naturalHeight = el.scrollHeight;
-  const availableHeight = window.innerHeight - 4;
+  const availableHeight = window.innerHeight - 4 - 26; // 26px reservierte Leiste "Screenshot-Modus verlassen"
   const scale = Math.min(1, availableHeight / naturalHeight);
   el.style.transform = `scale(${scale})`;
 }
