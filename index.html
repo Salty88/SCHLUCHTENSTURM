@@ -372,22 +372,15 @@ body.screenshot-mode .slot-ctrl {
 }
 /* Leere Slots nehmen im Screenshot-Modus keinen Platz mehr ein */
 body.screenshot-mode .mslot.mslot-empty { display:none !important; }
-/* Reihen werden flexibel statt starr gleich breit: Gebäude mit mehr Namen bekommen mehr Platz,
-   Gebäude ohne/mit wenig Namen bleiben schmal. Reihenfolge/Position bleibt erhalten. */
-body.screenshot-mode .map-row {
-  display:flex; flex-wrap:wrap; align-items:flex-start; gap:7px;
-}
+/* Die Reihen-Aufteilung der Karte (welche Gebäude nebeneinander stehen: 2er/3er/4er-
+   Reihen) bleibt exakt wie im normalen Modus - .map-row/.row-2/.row-3n/.row-4 werden
+   im Screenshot-Modus NICHT verändert. Nur die Innenaufteilung jeder Gebäude-Kachel
+   (Kompass-Layout) passt sich der dadurch fest vorgegebenen Spaltenbreite an. */
 body.screenshot-mode .bnode {
-  flex:1 1 auto; min-width:0; box-sizing:border-box;
+  min-width:0; box-sizing:border-box; overflow:hidden;
   --compass-col:68px;
 }
 body.screenshot-mode .bnode.pl { --compass-col:50px; }
-body.screenshot-mode .bnode.bf-2, body.screenshot-mode .bnode.bf-3, body.screenshot-mode .bnode.bf-4 {
-  flex-grow:2.4;
-}
-body.screenshot-mode .bnode.pl.bf-2, body.screenshot-mode .bnode.pl.bf-3, body.screenshot-mode .bnode.pl.bf-4 {
-  flex-grow:1.8;
-}
 /* Kompass-Grid: Icon bleibt fixer Anker in der Mitte, Namen docken an festen
    Positionen (oben/rechts/unten/links + Diagonalen) an - nur belegte Positionen
    werden überhaupt gerendert (per JS per grid-template-areas gesteuert). */
@@ -1194,6 +1187,7 @@ function renderSlots(card, key) {
     div.appendChild(buildSelect(card,sid));
     const nameTag=document.createElement('div');
     nameTag.className='slot-name-tag'+(val?'':' empty');
+    if(val) nameTag.dataset.full=val;
     nameTag.textContent=val?fitChipText(val, key.startsWith('pl')?50:68):'—';
     div.appendChild(nameTag);
     if(isLate) {
@@ -1351,10 +1345,34 @@ function toggleScreenshotMode() {
   }
 }
 
+// Die Reihen-Breiten (2er/3er/4er) sind fix vorgegeben (.row-2/.row-3n/.row-4) -
+// hier wird nur ermittelt, wie breit eine einzelne Kompass-Spalte innerhalb der
+// dadurch vorgegebenen, festen Gebäude-Kachelbreite sein darf, und die Namen
+// werden ggf. neu auf diese reale Breite gekürzt.
+function applyCompassSizing() {
+  document.querySelectorAll('.card-view.active .compass-wrap').forEach(cw=>{
+    const bnode=cw.closest('.bnode');
+    if(!bnode) return;
+    const colsStr=cw.style.gridTemplateColumns||'';
+    const cols=(colsStr.match(/var\(--compass-col\)/g)||[null]).length;
+    const bw=bnode.clientWidth;
+    if(!bw) return;
+    const cs=getComputedStyle(bnode);
+    const padBorder=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+    const gap=4;
+    const perCol=Math.max(30, Math.floor((bw-padBorder-(cols-1)*gap)/cols));
+    bnode.style.setProperty('--compass-col', perCol+'px');
+    cw.querySelectorAll('.slot-name-tag[data-full]').forEach(tag=>{
+      tag.textContent=fitChipText(tag.dataset.full, perCol);
+    });
+  });
+}
+
 function applyScreenshotScale() {
   const el = document.querySelector('.card-view.active');
   if(!el) return;
   el.style.transform = 'none';
+  applyCompassSizing();
   const naturalHeight = el.scrollHeight;
   const availableHeight = window.innerHeight - 4 - 26; // 26px reservierte Leiste "Screenshot-Modus verlassen"
   const scale = Math.min(1, availableHeight / naturalHeight);
